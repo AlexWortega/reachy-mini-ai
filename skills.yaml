@@ -1,0 +1,21 @@
+# Skills Configuration for Reachy Mini AI Assistant
+# Each skill provides tools that the LLM can call.
+# Add custom skills by specifying a Python class path.
+
+- name: notion
+  enabled: true
+  config:
+    api_key: ${NOTION_API_KEY}
+
+- name: web_browse
+  enabled: true
+  config:
+    timeout: 10
+    max_content_length: 5000
+
+# Example: custom skill
+# - name: my_custom_skill
+#   enabled: true
+#   class: my_package.skills.MySkill
+#   config:
+#     api_key: ${MY_API_KEY}

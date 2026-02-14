@@ -26,8 +26,10 @@ from .memory import MemoryStore
 from .person_manager import PersonInfo, PersonManager
 from .skills.manager import SkillManager
 from .emotion_engine import EmotionEngine
+from .music_player import MusicPlayer
 from .tools.deep_research import DeepResearchTool
 from .tools.memory_tools import MemoryTools
+from .tools.music_tool import MusicTools
 from .tools.robot_control import RobotControlTool
 from .voice_recognition_mod import SpeakerMatch
 from .wake_word import WakeWordDetector
@@ -74,12 +76,15 @@ class ReachyMiniAIAssistant(ReachyMiniApp):
         llm_brain = LLMBrain(config)
         interruption = InterruptionDetector(config)
 
-        # --- Register tools (research + memory only, no direct robot control) ---
+        # --- Register tools (research + memory + music) ---
         research_tool = DeepResearchTool(config, job_manager)
         robot_tool = RobotControlTool(expression_mgr)
         memory_tools = MemoryTools(memory)
+        music_player = MusicPlayer()
+        self._music_player = music_player
+        music_tools = MusicTools(music_player)
 
-        for tool_provider in [research_tool, memory_tools]:
+        for tool_provider in [research_tool, memory_tools, music_tools]:
             for decl in tool_provider.get_tool_declarations():
                 llm_brain.register_tool(
                     name=decl["name"],
@@ -301,6 +306,7 @@ class ReachyMiniAIAssistant(ReachyMiniApp):
                     reachy_mini.media.stop_playing()
                 except Exception:
                     pass
+            music_player.shutdown()
             emotion_engine.shutdown()
             brain_executor.shutdown(wait=False)
             job_manager.shutdown()
@@ -357,6 +363,10 @@ class ReachyMiniAIAssistant(ReachyMiniApp):
         # Build context (including interrupted transcript if any)
         context = self._build_context(person_info, person_mgr, job_manager, prev_interrupted_transcript)
 
+        # Duck music while robot speaks
+        if hasattr(self, '_music_player') and self._music_player:
+            self._music_player.duck(True)
+
         # Send to GPT-4o audio — STREAMING (play as chunks arrive)
         logger.info(f"🤖 Streaming audio from GPT via OpenRouter...")
         streaming = audio_chat.send_audio_streaming(
@@ -391,6 +401,10 @@ class ReachyMiniAIAssistant(ReachyMiniApp):
                 self._autonomous_brain_task,
                 llm_brain, config, transcript, context,
             )
+
+        # Unduck music after speaking
+        if hasattr(self, '_music_player') and self._music_player:
+            self._music_player.duck(False)
 
         if was_interrupted:
             logger.info("🔄 Interrupted — switching to LISTENING for user input.")
